@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0/EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.thc.capstone.mapper.UserSpaceMapper">
+    <select id="detail" parameterType="hashMap"
+            resultType="com.thc.capstone.dto.UserSpaceDto$DetailResDto">
+        SELECT user_space.id
+             , user_space.deleted
+             , user_space.created_at as createdAt
+             , user_space.modified_at as modifiedAt
+
+             , user_space.role
+             , user_space.status
+             , user_space.user_id as userId
+             , user_space.space_id as spaceId
+
+            , space.work_name as workName
+            , space.space_code as spaceCode
+
+            , tb_group.group_name as groupName
+            , tb_group.id as groupId
+
+            <!-- 해당 스페이스의 ACTIVE 상태인 ADMIN 유저 이름 조회 (현재 스페이스의 관리자 조회) -->
+            , (SELECT u.name
+               FROM user_space admin_us
+               JOIN user u ON admin_us.user_id = u.id
+               WHERE admin_us.space_id = user_space.space_id
+                 AND admin_us.role = 'ADMIN'
+                 AND admin_us.status = 'ACTIVE'
+               LIMIT 1) as adminName
+            <!-- 해당 스페이스의 ACTIVE 상태인 ADMIN 유저 이름 조회 (현재 스페이스의 관리자 조회) -->
+            , (SELECT u.name
+               FROM user_space admin_us
+               JOIN user u ON admin_us.user_id = u.id
+               WHERE admin_us.space_id = user_space.space_id
+                 AND admin_us.role = 'USER'
+                 AND admin_us.status = 'ACTIVE'
+               LIMIT 1) as userName
+
+            , (SELECT id
+                 FROM approval
+                WHERE space_id = user_space.space_id
+                AND step_status != 'COMPLETED'
+                AND deleted = false
+               LIMIT 1) as ongoingApprovalId
+        FROM user_space
+        LEFT JOIN space ON user_space.space_id = space.id
+        LEFT JOIN tb_group ON space.group_id = tb_group.id
+        WHERE user_space.id = #{id}
+    </select>
+
+    <!--  공통 WHERE 절  -->
+    <sql id="commonWhere">
+        WHERE user_space.id is not null
+        <if test = "deleted != null">AND user_space.deleted = #{deleted}</if>
+        AND user_space.user_id = #{reqUserId}
+
+        <if test="status != null">AND user_space.status = #{status}</if>
+        <if test="status == null">AND user_space.status IN ('ACTIVE', 'PENDING')</if>
+        <if test="role != null">AND user_space.role = #{role}</if>
+        <if test="groupId != null">AND space.group_id = #{groupId}</if>
+    </sql>
+
+    <select id="list" parameterType="hashMap"
+            resultType="com.thc.capstone.dto.UserSpaceDto$DetailResDto">
+        SELECT user_space.id
+        FROM user_space
+        LEFT JOIN space ON user_space.space_id = space.id
+
+        AND space.deleted = false
+
+        <include refid="commonWhere"/>
+    </select>
+
+    <select id="pagedList" parameterType="hashMap" resultType="com.thc.capstone.dto.UserSpaceDto$DetailResDto">
+        SELECT user_space.id
+        FROM user_space
+        LEFT JOIN space ON user_space.space_id = space.id
+        LEFT JOIN tb_group ON space.group_id = tb_group.id
+
+        AND space.deleted = false
+
+        <include refid="commonWhere"/>
+
+        ORDER BY user_space.id
+        <if test = "orderWay =='asc'">ASC </if>
+        <if test = "orderWay =='desc'">DESC </if>
+
+        Limit #{calculatedOffset}, #{perPage}
+    </select>
+
+    <select id="listCount" parameterType="hashMap" resultType="Integer">
+        SELECT count(user_space.id)
+        FROM user_space
+        LEFT JOIN space ON user_space.space_id = space.id
+        LEFT JOIN tb_group ON space.group_id = tb_group.id
+
+        AND space.deleted = false
+
+        <include refid="commonWhere"/>
+    </select>
+
+    <select id="scrollList" parameterType="hashMap" resultType="com.thc.capstone.dto.UserSpaceDto$DetailResDto">
+        SELECT user_space.id
+        FROM user_space
+        LEFT JOIN space ON user_space.space_id = space.id
+        LEFT JOIN tb_group ON space.group_id = tb_group.id
+
+        AND space.deleted = false
+
+        <include refid="commonWhere"/>
+
+        <if test = "cursor != null">
+            <if test = "orderWay != null and orderWay =='desc'">AND #{cursor} > user_space.id</if>
+            <if test = "orderWay != null and orderWay =='asc'">AND user_space.id > #{cursor}</if>
+        </if>
+
+        ORDER BY user_space.id
+        <if test = "orderWay != null and orderWay =='desc'"> DESC</if>
+        <if test = "orderWay != null and orderWay =='asc'"> ASC</if>
+
+        LIMIT 0, #{perPage}
+    </select>
+
+<!--  Group과 Space의 Update에 대해서 권한을 체크하기 위함  -->
+
+    <select id="isGroupAdmin" parameterType="hashMap" resultType="boolean">
+        SELECT COUNT(*) > 0
+        FROM user_space us
+                 JOIN space s ON us.space_id = s.id
+        WHERE us.user_id = #{userId}
+          AND s.group_id = #{groupId}
+          AND us.role = 'ADMIN'
+    </select>
+
+    <select id="isSpaceActive" parameterType="hashMap" resultType="boolean">
+        SELECT COUNT(*) > 0
+        FROM user_space
+        WHERE user_id = #{userId}
+          AND space_id = #{spaceId}
+          AND status = 'ACTIVE'
+    </select>
+
+</mapper>
