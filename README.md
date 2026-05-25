@@ -1,5 +1,5 @@
 ### 인계점 - Backend...
-준비 중입니다...<br>
+README 작성 중입니다...<br>
 README is in progress...
 
 [//]: # (# 🚀 인계점 - Backend)
