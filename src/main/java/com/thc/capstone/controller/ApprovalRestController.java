@@ -7,6 +7,7 @@ import com.thc.capstone.service.ApprovalService;
 import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PostAuthorize;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -28,6 +29,7 @@ public class ApprovalRestController {
         return null;
     }
 
+    @PreAuthorize("@spaceSecurityChecker.isMember(#param.spaceId)")
     @Operation(summary = "인수인계 시작",
             description = "이메일을 통해 해당 유저를 대상으로 인수인계를 위한 서명 기능이 시작됩니다")
     @PostMapping("/start")
@@ -37,7 +39,7 @@ public class ApprovalRestController {
         return ResponseEntity.ok().build();
     }
 
-    @PreAuthorize("hasRole('USER')")
+    @PreAuthorize("hasRole('USER') and @spaceSecurityChecker.isMember(#param.spaceId)")
     @Operation(summary = "서명 테이블 생성",
             description = "서명 테이블 정보를 받아 새로운 서명 테이블를 생성합니다.")
     @PostMapping("")
@@ -85,7 +87,7 @@ public class ApprovalRestController {
         return ResponseEntity.ok().build();
     }
 
-    @PreAuthorize("permitAll()")
+    @PostAuthorize("permitAll() and @spaceSecurityChecker.isMember(returnObject.body.spaceId)")
     @Operation(summary = "서명 테이블 정보 조회",
             description = "서명 테이블의 상세 정보를 조회합니다. (현재 상태, 스페이스 ID)")
     @GetMapping("")
